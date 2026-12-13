@@ -1,4 +1,5 @@
 import { createDisciplinaryDocument } from '../services/disciplinaryReport';
+import { PlayerMatchDetail } from './PlayerMatchDetail';
 import { ReportEmailDialog } from './ReportEmailDialog';
 import { createMatchDocument, createTotalsDocument } from '../services/teamDocuments';
 import { sortTotals, type TotalsSort } from '../utils/totalsSort';
@@ -30,6 +31,7 @@ export function MatchesPanel({ players, matches, saving, onSave, onUpdate, onDel
   const [totalsSort, setTotalsSort] = useState<TotalsSort>({ key: 'number', descending: false });
   const [emailTarget, setEmailTarget] = useState<MatchRecord | 'totals' | 'discipline' | null>(null);
   const [mode, setMode] = useState<'new' | 'history' | 'stats'>('new');
+  const [detailPlayer, setDetailPlayer] = useState<Player | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [date, setDate] = useState(todayKey());
   const [type, setType] = useState<MatchType>('official');
@@ -264,13 +266,14 @@ export function MatchesPanel({ players, matches, saving, onSave, onUpdate, onDel
       </section> : <section aria-label="Estadísticas de partidos">
         <MatchScopeControl scope={scope} onChange={setScope} count={scopedMatches.length} />
         <div className="match-rankings">
-        <article className="panel-card ranking-card ranking-card--scorers"><div className="ranking-heading"><span><Goal /></span><div><p className="eyebrow eyebrow--dark">Top 5</p><h2>Máximos goleadores</h2></div></div><RankingList items={rankings.scorers} value={(item) => item.goals} suffix="goles" podium /></article>
+        <article className="panel-card ranking-card ranking-card--scorers"><div className="ranking-heading"><span><Goal /></span><div><p className="eyebrow eyebrow--dark">Top 5</p><h2>Máximos goleadores</h2><p className="ranking-detail-hint">Pulsa un jugador para ver goles, tarjetas y sanciones.</p></div></div><RankingList items={rankings.scorers} value={(item) => item.goals} suffix="goles" podium onSelect={setDetailPlayer} /></article>
         <article className="panel-card ranking-card"><div className="ranking-heading"><span><UsersRound /></span><div><p className="eyebrow eyebrow--dark">Top 18</p><h2>Más convocados</h2></div></div><RankingList items={rankings.callUps} value={(item) => item.callUps} suffix="conv." /></article>
         <article className="panel-card ranking-card"><div className="ranking-heading"><span><Star /></span><div><p className="eyebrow eyebrow--dark">Top 11</p><h2>Más titularidades</h2></div></div><RankingList items={rankings.starters} value={(item) => item.starts} suffix="tit." /></article>
         <article className="panel-card ranking-card"><div className="ranking-heading"><span><Clock3 /></span><div><p className="eyebrow eyebrow--dark">Top 5</p><h2>Más minutos</h2></div></div><RankingList items={rankings.minutes} value={(item) => item.minutes} suffix="min" /></article>
         <article className="panel-card ranking-card discipline-ranking"><div className="ranking-heading"><span><ShieldAlert /></span><div><p className="eyebrow eyebrow--dark">Disciplina · {matchScopeLabel(scope)}</p><h2>Alarmas por tarjetas</h2></div></div>{rankings.discipline.length ? <div className="discipline-ranking-list">{rankings.discipline.map((item) => <div key={item.player.id}><strong>{item.player.name}</strong><span><i className="card-mark card-mark--yellow" /> {item.yellowCards} TA ({item.needsReview ? 'revisar' : item.accumulationYellowCards} acum.)</span>{item.redCards > 0 && <span><i className="card-mark card-mark--red" /> {item.redCards} TR</span>}{item.suspensionServed > 0 && <small>{item.suspensionServed} partido(s) de sanción marcados como cumplidos</small>}<small>Revisión manual del delegado</small></div>)}</div> : <div className="ranking-empty"><ShieldAlert size={28} /><p>Sin alarmas por acumulación</p></div>}</article>
         </div>
       </section>}
+      {detailPlayer && <PlayerMatchDetail player={detailPlayer} matches={matches} scope={scope} onClose={() => setDetailPlayer(null)} />}
     </main>
   );
 }
@@ -280,7 +283,10 @@ function MatchScopeControl({ scope, onChange, count }: { scope: MatchScope; onCh
 }
 
 type TotalRow = { player: Player; callUps: number; starts: number; appearances: number; minutes: number; goals: number; yellowCards: number; accumulationYellowCards: number; needsReview: boolean; redCards: number; suspensionServed: number };
-function RankingList({ items, value, suffix, podium = false }: { items: TotalRow[]; value: (item: TotalRow) => number; suffix: string; podium?: boolean }) {
+function RankingList({ items, value, suffix, podium = false, onSelect }: { items: TotalRow[]; value: (item: TotalRow) => number; suffix: string; podium?: boolean; onSelect?: (player: Player) => void }) {
   if (!items.length) return <div className="ranking-empty"><Medal size={28} /><p>Sin datos suficientes todavía</p></div>;
-  return <ol className="ranking-list">{items.map((item, index) => <li key={item.player.id} className={podium && index < 3 ? `podium-${index + 1}` : ''}><span className="ranking-position">{index + 1}</span><span className="ranking-player"><strong>{item.player.name}</strong><small>Dorsal {item.player.number ?? '—'}</small></span><strong className="ranking-value">{value(item)} <small>{suffix}</small></strong></li>)}</ol>;
+  return <ol className="ranking-list">{items.map((item, index) => {
+    const content = <><span className="ranking-position">{index + 1}</span><span className="ranking-player"><strong>{item.player.name}</strong><small>Dorsal {item.player.number ?? '—'}{onSelect ? ' · Ver detalle' : ''}</small></span><strong className="ranking-value">{value(item)} <small>{suffix}</small></strong></>;
+    return <li key={item.player.id} className={podium && index < 3 ? `podium-${index + 1}` : ''}>{onSelect ? <button type="button" className="ranking-player-button" aria-haspopup="dialog" aria-label={`Ver goles, tarjetas y sanciones de ${item.player.name}`} onClick={() => onSelect(item.player)}>{content}</button> : content}</li>;
+  })}</ol>;
 }
