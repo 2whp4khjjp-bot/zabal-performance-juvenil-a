@@ -103,12 +103,25 @@ export class GoogleSheetsDataService implements DataService {
     return this.request<MatchRecord[]>('getMatches', { token });
   }
 
-  saveMatch(token: string, input: MatchInput) {
-    return this.request<MatchRecord>('saveMatch', { token, match: input });
+  async saveMatch(token: string, input: MatchInput) {
+    const saved = await this.request<MatchRecord>('saveMatch', { token, match: input });
+    this.verifyRefereeDetails(saved, input);
+    return saved;
   }
 
-  updateMatch(token: string, matchId: string, input: MatchInput) {
-    return this.request<MatchRecord>('updateMatch', { token, matchId, match: input });
+  async updateMatch(token: string, matchId: string, input: MatchInput) {
+    const saved = await this.request<MatchRecord>('updateMatch', { token, matchId, match: input });
+    this.verifyRefereeDetails(saved, input);
+    return saved;
+  }
+
+  private verifyRefereeDetails(saved: MatchRecord, input: MatchInput) {
+    const notes = (input.refereeNotes ?? '').replace(/[<>]/g, '').trim().slice(0, 3000);
+    if ((input.penaltiesFor !== undefined && saved.penaltiesFor !== input.penaltiesFor)
+      || (input.penaltiesAgainst !== undefined && saved.penaltiesAgainst !== input.penaltiesAgainst)
+      || (input.refereeNotes !== undefined && (saved.refereeNotes ?? '') !== notes)) {
+      throw new DataServiceError('El acta se ha guardado, pero Google no ha confirmado los penaltis o las observaciones arbitrales. Conservamos el formulario: actualiza el servicio y vuelve a guardar.', 'DETAILS_NOT_CONFIRMED');
+    }
   }
 
   deleteMatch(token: string, matchId: string) {

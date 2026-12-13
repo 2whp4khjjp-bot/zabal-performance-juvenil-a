@@ -1,7 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GoogleSheetsDataService } from './GoogleSheetsDataService';
+import type { MatchInput } from '../types';
 
 describe('servicio remoto', () => {
+  it('no confirma silenciosamente campos arbitrales que un backend antiguo no guarda', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, data: { id: 'm' } }) }));
+    const service = new GoogleSheetsDataService('https://example.test/exec');
+    await expect(service.saveMatch('token', { penaltiesFor: 0, refereeNotes: 'Nota arbitral' } as MatchInput)).rejects.toMatchObject({ code: 'DETAILS_NOT_CONFIRMED' });
+  });
+  it('confirma los campos arbitrales cuando Google devuelve los valores guardados', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, data: { id: 'm', penaltiesFor: 0, penaltiesAgainst: 1, refereeNotes: 'Nota arbitral' } }) }));
+    await expect(new GoogleSheetsDataService('https://example.test/exec').updateMatch('token', 'm', { penaltiesFor: 0, penaltiesAgainst: 1, refereeNotes: ' Nota arbitral ' } as MatchInput)).resolves.toMatchObject({ id: 'm', penaltiesFor: 0 });
+  });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();

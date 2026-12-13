@@ -259,12 +259,13 @@ export class LocalDataService implements DataService {
     const matches = readJson<MatchRecord[]>(MATCHES_KEY, [])
       .map((match) => ({ ...match, stage: match.stage === 'league' ? 'league' as const : 'preseason' as const }))
       .sort((a, b) => `${b.date}${b.createdAt}`.localeCompare(`${a.date}${a.createdAt}`));
-    return auth.role === 'player' ? matches.map((match) => ({ ...match, minutes: match.minutes.filter((entry) => entry.playerId === auth.playerId) })) : matches;
+    return auth.role === 'player' ? matches.map((match) => ({ ...match, refereeNotes: undefined, minutes: match.minutes.filter((entry) => entry.playerId === auth.playerId) })) : matches;
   }
 
   async saveMatch(token: string, input: MatchInput): Promise<MatchRecord> {
     const auth = this.requireSession(token);
     if (auth.role !== 'staff') throw new DataServiceError('Solo el cuerpo técnico puede guardar partidos.', 'FORBIDDEN');
+    [input.penaltiesFor, input.penaltiesAgainst].forEach(value => { if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > 20)) throw new DataServiceError('Los penaltis deben estar entre 0 y 20.', 'VALIDATION'); });
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new DataServiceError('La fecha del partido no es válida.', 'VALIDATION');
     if (!['official', 'friendly'].includes(input.type)) throw new DataServiceError('El tipo de partido no es válido.', 'VALIDATION');
     if (!['preseason', 'league'].includes(input.stage)) throw new DataServiceError('La fase del partido no es válida.', 'VALIDATION');
@@ -302,6 +303,7 @@ export class LocalDataService implements DataService {
     const now = new Date().toISOString();
     const match: MatchRecord = {
       referee: input.referee, goalsFor: input.goalsFor, goalsAgainst: input.goalsAgainst, incidents: input.incidents, captainId: input.captainId,
+      penaltiesFor: input.penaltiesFor, penaltiesAgainst: input.penaltiesAgainst, refereeNotes: input.refereeNotes,
       id: crypto.randomUUID(), date: input.date, type: input.type, stage: input.stage, opponent,
       durationMinutes: input.durationMinutes, minutes, createdAt: now, updatedAt: now, createdBy: 'cuerpo-tecnico',
     };

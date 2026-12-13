@@ -1,5 +1,6 @@
 import { createDisciplinaryDocument } from '../services/disciplinaryReport';
 import { PlayerMatchDetail } from './PlayerMatchDetail';
+import { RefereesPanel } from './RefereesPanel';
 import { ReportEmailDialog } from './ReportEmailDialog';
 import { createMatchDocument, createTotalsDocument } from '../services/teamDocuments';
 import { sortTotals, type TotalsSort } from '../utils/totalsSort';
@@ -30,7 +31,7 @@ export function MatchesPanel({ players, matches, saving, onSave, onUpdate, onDel
   const eligiblePlayers = useMemo(() => allPlayers.filter((player) => !player.injured), [allPlayers]);
   const [totalsSort, setTotalsSort] = useState<TotalsSort>({ key: 'number', descending: false });
   const [emailTarget, setEmailTarget] = useState<MatchRecord | 'totals' | 'discipline' | null>(null);
-  const [mode, setMode] = useState<'new' | 'history' | 'stats'>('new');
+  const [mode, setMode] = useState<'new' | 'history' | 'stats' | 'referees'>('new');
   const [detailPlayer, setDetailPlayer] = useState<Player | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [date, setDate] = useState(todayKey());
@@ -116,6 +117,9 @@ export function MatchesPanel({ players, matches, saving, onSave, onUpdate, onDel
     const next: string[] = [];
     if (!date) next.push('Selecciona la fecha del partido.');
     if (!opponent.trim()) next.push('Introduce el rival.');
+    for (const [label, value] of [['a favor', details.penaltiesFor], ['en contra', details.penaltiesAgainst]] as const) {
+      if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > 20)) next.push(`Revisa los penaltis ${label}: deben estar entre 0 y 20.`);
+    }
     if (!Number.isInteger(duration) || duration < 1 || duration > 180) next.push('La duración debe estar entre 1 y 180 minutos.');
     if (!enteredCount) next.push('Marca como convocado al menos a un jugador.');
     if (starterCount > maxStarters) next.push(`Puedes marcar como máximo ${maxStarters} titulares.`);
@@ -206,6 +210,7 @@ export function MatchesPanel({ players, matches, saving, onSave, onUpdate, onDel
           <button className={mode === 'new' ? 'active' : ''} onClick={() => setMode('new')} role="tab" aria-selected={mode === 'new'}><Trophy size={18} /> Nuevo partido</button>
           <button className={mode === 'history' ? 'active' : ''} onClick={() => setMode('history')} role="tab" aria-selected={mode === 'history'}><History size={18} /> Historial</button>
           <button className={mode === 'stats' ? 'active' : ''} onClick={() => setMode('stats')} role="tab" aria-selected={mode === 'stats'}><BarChart3 size={18} /> Estadísticas</button>
+          <button className={mode === 'referees' ? 'active' : ''} onClick={() => setMode('referees')} role="tab" aria-selected={mode === 'referees'}><ShieldAlert size={18} /> Árbitros</button>
         </div>
       </div>
 
@@ -263,7 +268,7 @@ export function MatchesPanel({ players, matches, saving, onSave, onUpdate, onDel
           </article>
           {emailTarget && <ReportEmailDialog key={emailLabel} label={emailLabel} createPdf={makeEmailPdf} canSchedule={emailTarget === 'totals' || emailTarget === 'discipline'} reportKind={emailTarget === 'discipline' ? 'discipline' : undefined} onClose={() => setEmailTarget(null)} />}
         </div>
-      </section> : <section aria-label="Estadísticas de partidos">
+      </section> : mode === 'referees' ? <section aria-label="Historial de árbitros"><MatchScopeControl scope={scope} onChange={setScope} count={scopedMatches.length} /><RefereesPanel matches={scopedMatches} players={players} onEdit={editMatch} /></section> : <section aria-label="Estadísticas de partidos">
         <MatchScopeControl scope={scope} onChange={setScope} count={scopedMatches.length} />
         <div className="match-rankings">
         <article className="panel-card ranking-card ranking-card--scorers"><div className="ranking-heading"><span><Goal /></span><div><p className="eyebrow eyebrow--dark">Top 5</p><h2>Máximos goleadores</h2><p className="ranking-detail-hint">Pulsa un jugador para ver goles, tarjetas y sanciones.</p></div></div><RankingList items={rankings.scorers} value={(item) => item.goals} suffix="goles" podium onSelect={setDetailPlayer} /></article>

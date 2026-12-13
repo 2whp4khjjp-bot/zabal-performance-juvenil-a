@@ -166,6 +166,9 @@ export type PlayerDiscipline = {
 
 export type MatchRecord = {
   referee?: string;
+  penaltiesFor?: number;
+  penaltiesAgainst?: number;
+  refereeNotes?: string;
   goalsFor?: number;
   goalsAgainst?: number;
   incidents?: string;
@@ -186,6 +189,9 @@ export type MatchRecord = {
 
 export type MatchInput = {
   referee?: string;
+  penaltiesFor?: number;
+  penaltiesAgainst?: number;
+  refereeNotes?: string;
   goalsFor?: number;
   goalsAgainst?: number;
   incidents?: string;

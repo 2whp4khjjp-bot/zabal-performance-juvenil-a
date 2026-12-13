@@ -358,7 +358,7 @@ tbody tr:hover { background: #f8fafc; }
 .report-strip .button--secondary { color: #fff; border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.06); }
 
 .matches-heading { align-items: center; }
-.matches-switch { padding: 4px; display: flex; gap: 4px; border: 1px solid var(--border); border-radius: 11px; background: #e9eef3; }
+.matches-switch { padding: 4px; display: flex; flex-wrap: wrap; gap: 4px; border: 1px solid var(--border); border-radius: 11px; background: #e9eef3; }
 .matches-switch button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; display: inline-flex; align-items: center; gap: 7px; color: #58697c; background: transparent; font-weight: 800; }
 .matches-switch button.active { color: var(--navy); background: #fff; box-shadow: 0 2px 8px rgba(34,52,73,.1); }
 .match-form { display: grid; gap: 18px; }
@@ -446,6 +446,47 @@ tbody tr:hover { background: #f8fafc; }
 .ranking-player small { margin-top: 2px; color: var(--muted); font-size: .68rem; }
 .ranking-value { color: var(--navy); font-variant-numeric: tabular-nums; }
 .ranking-value small { color: var(--muted); font-size: .68rem; }
+.referees-panel { margin-top: 20px; }
+.referees-panel > .panel-card__heading p:not(.eyebrow) { margin: 8px 0 0; color: var(--muted); font-size: .85rem; max-width: 65ch; }
+.referee-list { display: grid; gap: 16px; }
+.referee-card { border: 1px solid var(--border); border-radius: 14px; background: #fff; overflow: clip; }
+.referee-card > summary { padding: 20px; cursor: pointer; color: var(--navy); font-size: 1rem; }
+.referee-card > summary::marker { color: var(--blue); }
+.referee-card__name { font-weight: 850; overflow-wrap: anywhere; }
+.referee-card__count { margin-left: 12px; color: var(--muted); font-size: .8rem; white-space: nowrap; }
+.referee-card__results { display: block; padding: 8px 0 0 16px; font-size: .8rem; font-weight: 700; }
+.referee-card__body { padding: 0 20px 20px; }
+.referee-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 16px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.referee-metrics > div { display: flex; flex-direction: column; gap: 5px; }
+.referee-metrics strong { display: flex; align-items: center; gap: 7px; color: var(--navy); font-size: 1.5rem; }
+.referee-metrics .card-mark { display: inline-block; }
+.referee-metrics span { font-size: .78rem; font-weight: 700; }
+.referee-metrics small, .referee-card__legend { color: var(--muted); font-size: .73rem; line-height: 1.5; }
+.referee-card__legend { margin-top: 12px; }
+.referee-card__notes-count { font-size: .8rem; color: var(--navy); }
+.referee-matches { display: grid; gap: 16px; }
+.referee-match { padding: 18px; border: 1px solid var(--border); border-radius: 10px; background: #f8fafc; }
+.referee-match__heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.referee-match__heading > div { flex: 1 1 200px; min-width: 0; }
+.referee-match__heading small { font-size: .75rem; color: var(--muted); }
+.referee-match__heading h3 { margin: 7px 0 0; color: var(--navy); font-size: 1rem; overflow-wrap: anywhere; }
+.referee-match__result { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0 12px; color: var(--navy); }
+.referee-match__result strong { font-size: 1.7rem; }
+.referee-match__result span { font-size: .8rem; }
+.referee-match__facts { display: grid; gap: 7px; font-size: .78rem; line-height: 1.5; color: var(--muted); }
+.referee-match__notes { margin-top: 16px; }
+.referee-match__notes h4 { margin: 12px 0 6px; font-size: .8rem; color: var(--navy); }
+.referee-match__notes p { margin: 0; font-size: .8rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.referee-match__players { margin-top: 16px; font-size: .8rem; }
+.referee-match__players summary { min-height: 44px; padding: 12px 0; cursor: pointer; color: var(--navy); font-weight: 750; }
+.referee-match__players ul { list-style: none; padding: 0; margin: 0; }
+.referee-match__players li { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--border); }
+.referee-match__players li span { color: var(--muted); font-size: .75rem; }
+.referee-unassigned { margin-top: 18px; padding: 16px; border: 1px dashed var(--border); border-radius: 10px; font-size: .82rem; }
+.referee-unassigned summary { min-height: 36px; font-weight: 750; color: var(--navy); cursor: pointer; }
+.referee-unassigned > div { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
+.match-extra-fields label > small { font-size: .72rem; color: var(--muted); font-weight: 500; line-height: 1.4; }
+@media (max-width: 600px) { .matches-switch[role="tablist"] button { flex: 1 1 calc(50% - 4px); } .referee-card > summary { padding: 16px; } .referee-card__body { padding: 0 16px 16px; } .referee-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .referee-match { padding: 14px; } }
 .ranking-player-button { grid-column: 1 / -1; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 58px; padding: 8px 0; border: 0; border-radius: 6px; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
 .ranking-player-button:hover { background: #edf3fa; }
 .ranking-player-button:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }

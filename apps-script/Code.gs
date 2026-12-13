@@ -100,7 +100,7 @@ function doPost(event) {
     if (action === 'getMeasurements') return json_({ ok: true, data: getMeasurements_(session) });
     if (action === 'getCurrentSession') return json_({ ok: true, data: getCurrentSession_() });
     if (action === 'saveMeasurement') return json_({ ok: true, data: saveMeasurement_(input.measurement, session) });
-    if (action === 'getMatches') return json_({ ok: true, data: enrichMatchesWithDetails_(getMatches_(session)) });
+    if (action === 'getMatches') return json_({ ok: true, data: enrichMatchesWithDetails_(getMatches_(session), session) });
     if (action === 'saveMatch') return json_({ ok: true, data: saveMatchWithDetails_(input.match, session) });
     if (action === 'updateMatch') return json_({ ok: true, data: updateMatchWithDetails_(input.matchId, input.match, undefined, session) });
     if (action === 'deleteMatch') return json_({ ok: true, data: deleteMatch_(input.matchId, session) });
@@ -1758,31 +1758,52 @@ function saveTeamSettings_(input, session) {
 function ensureMatchDetailsSheet_() {
   const spreadsheet = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID'));
   const name = 'Detalles partidos';
+  const required = ['partido_id', 'arbitro', 'goles_zabal', 'goles_rival', 'incidencias', 'capitan_id', 'penaltis_favor', 'penaltis_contra', 'observaciones_arbitro'];
   let target = spreadsheet.getSheetByName(name);
-  if (!target) { ensureSheet_(spreadsheet, name, ['partido_id', 'arbitro', 'goles_zabal', 'goles_rival', 'incidencias', 'capitan_id']); target = spreadsheet.getSheetByName(name); }
+  if (!target) { ensureSheet_(spreadsheet, name, required); target = spreadsheet.getSheetByName(name); }
+  else {
+    const headers = target.getRange(1, 1, 1, Math.max(1, target.getLastColumn())).getValues()[0].map(String);
+    required.forEach(function(header) { if (headers.indexOf(header) < 0) { headers.push(header); target.getRange(1, headers.length).setValue(header); } });
+  }
   return target;
 }
 function cleanMatchDetails_(input) {
   const score = function(value) { if (value === undefined || value === null || value === '') return undefined; const n = Number(value); if (!Number.isInteger(n) || n < 0 || n > 99) throw apiError_('El resultado debe contener goles entre 0 y 99.', 'VALIDATION'); return n; };
   const details = { referee: String(input.referee || '').replace(/[<>]/g, '').trim().slice(0,120), goalsFor: score(input.goalsFor), goalsAgainst: score(input.goalsAgainst), incidents: String(input.incidents || '').replace(/[<>]/g, '').trim().slice(0,3000), captainId: String(input.captainId || '').slice(0,100) };
+  // Cached older clients must not erase the new fields when editing a match.
+  if (['penaltiesFor', 'penaltiesAgainst', 'refereeNotes'].some(function(key) { return Object.prototype.hasOwnProperty.call(input, key); })) {
+    const penalty = function(value) { const n = score(value); if (n !== undefined && n > 20) throw apiError_('Los penaltis deben estar entre 0 y 20.', 'VALIDATION'); return n; };
+    details.penaltiesFor = penalty(input.penaltiesFor);
+    details.penaltiesAgainst = penalty(input.penaltiesAgainst);
+    details.refereeNotes = String(input.refereeNotes || '').replace(/[<>]/g, '').trim().slice(0, 3000);
+  }
   if ((details.goalsFor === undefined) !== (details.goalsAgainst === undefined)) throw apiError_('Completa los dos marcadores o deja ambos vacíos.', 'VALIDATION');
   if (details.captainId && !(input.minutes || []).some(function(entry) { return String(entry.playerId) === details.captainId && entry.calledUp !== false; })) throw apiError_('El capitán debe estar en la convocatoria del partido.', 'VALIDATION');
   return details;
 }
-function matchDetailsFromRow_(row) { return { referee: String(row[1] || ''), goalsFor: row[2] === '' ? undefined : Number(row[2]), goalsAgainst: row[3] === '' ? undefined : Number(row[3]), incidents: String(row[4] || ''), captainId: String(row[5] || '') }; }
-function enrichMatchesWithDetails_(matches) {
-  const rows = ensureMatchDetailsSheet_().getDataRange().getValues().slice(1); const detailsById = {};
-  rows.forEach(function(row) { detailsById[String(row[0])] = matchDetailsFromRow_(row); });
-  return matches.map(function(match) { return Object.assign(match, detailsById[match.id] || {}); });
+function matchDetailsFromRow_(row, columns) {
+  const headers = columns || ['partido_id', 'arbitro', 'goles_zabal', 'goles_rival', 'incidencias', 'capitan_id', 'penaltis_favor', 'penaltis_contra', 'observaciones_arbitro'];
+  const value = function(name) { return row[headers.indexOf(name)]; };
+  const number = function(name) { const raw = value(name); return raw === '' || raw === undefined || raw === null ? undefined : Number(raw); };
+  return { referee: String(value('arbitro') || ''), goalsFor: number('goles_zabal'), goalsAgainst: number('goles_rival'), incidents: String(value('incidencias') || ''), captainId: String(value('capitan_id') || ''), penaltiesFor: number('penaltis_favor'), penaltiesAgainst: number('penaltis_contra'), refereeNotes: String(value('observaciones_arbitro') || '') };
+}
+function enrichMatchesWithDetails_(matches, session) {
+  const values = ensureMatchDetailsSheet_().getDataRange().getValues(); const headers = values[0].map(String); const detailsById = {};
+  values.slice(1).forEach(function(row) { detailsById[String(row[headers.indexOf('partido_id')])] = matchDetailsFromRow_(row, headers); });
+  return matches.map(function(match) { const result = Object.assign({}, match, detailsById[match.id] || {}); if (session && session.role !== 'staff') delete result.refereeNotes; return result; });
 }
 function persistMatchDetails_(match, details) {
   const lock = LockService.getScriptLock(); if (!lock.tryLock(15000)) throw apiError_('El partido se guardó pero faltan sus detalles. Edita el partido para completarlos.', 'BUSY');
   try {
     const target = ensureMatchDetailsSheet_(); const values = target.getDataRange().getValues();
-    const index = values.findIndex(function(row, i) { return i > 0 && String(row[0]) === match.id; });
-    const row = [match.id, details.referee, details.goalsFor === undefined ? '' : details.goalsFor, details.goalsAgainst === undefined ? '' : details.goalsAgainst, details.incidents, details.captainId];
+    const headers = values[0].map(String);
+    const index = values.findIndex(function(row, i) { return i > 0 && String(row[headers.indexOf('partido_id')]) === match.id; });
+    const row = index > 0 ? values[index].slice() : headers.map(function() { return ''; });
+    const fields = { partido_id: match.id, arbitro: details.referee, goles_zabal: details.goalsFor, goles_rival: details.goalsAgainst, incidencias: details.incidents, capitan_id: details.captainId };
+    [['penaltiesFor', 'penaltis_favor'], ['penaltiesAgainst', 'penaltis_contra'], ['refereeNotes', 'observaciones_arbitro']].forEach(function(pair) { if (Object.prototype.hasOwnProperty.call(details, pair[0])) fields[pair[1]] = details[pair[0]]; });
+    Object.keys(fields).forEach(function(key) { const column = headers.indexOf(key); if (column >= 0) row[column] = fields[key] === undefined ? '' : fields[key]; });
     if (index > 0) target.getRange(index + 1, 1, 1, row.length).setValues([row]); else target.appendRow(row);
-    return Object.assign(match, details);
+    return Object.assign(match, matchDetailsFromRow_(row, headers));
   } finally { lock.releaseLock(); }
 }
 function saveMatchWithDetails_(input, session) {
